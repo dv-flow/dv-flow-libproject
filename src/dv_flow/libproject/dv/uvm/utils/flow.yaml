@@ -258,7 +258,9 @@ package:
       The simulation image and the project's run flags both arrive through the
       compound boundary, via the instantiation's `needs:` -- so this compound
       names no specific image and no flags, and its only content of its own is
-      the `+UVM_TESTNAME` plusarg:
+      the `+UVM_TESTNAME` plusarg. It runs the test in `mode: test` and reads
+      the UVM log with `hdlsim.SimUVMCheck`, so it reports a TestResult (the
+      verdict) like any case:
 
       ```yaml
       - name: run-arb
@@ -276,9 +278,19 @@ package:
           instance that forgets to name one is a mistake rather than a run of
           something generic.
     tasks:
+    # Test mode: a failing test is a verdict (the check's TestResult), not a
+    # failed task, so one failure does not abort the rest of `tests`.
     - name: sim-run
       uses: hdlsim.SimRun
+      rundir: inherit
       with:
         sim: "${{ sim }}"
+        mode: test
         plusargs:
         - "UVM_TESTNAME=${{ UVM_TESTNAME }}"
+    - name: check
+      uses: hdlsim.SimUVMCheck
+      rundir: inherit
+      needs: [sim-run]
+      with:
+        testname: "${{ UVM_TESTNAME }}"

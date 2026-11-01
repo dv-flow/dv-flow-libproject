@@ -21,6 +21,21 @@ UVM building blocks -- see :doc:`../guide/archetypes`.
 The ``--sim``, ``--build``, ``--cov`` and ``--prof`` knobs are package variables rather than tasks
 and do not appear below; :doc:`../guide/knobs` covers them.
 
+What the roots produce
+----------------------
+
+====================  ==========================================================
+root                  ``produces:`` (inherited from the task it uses)
+====================  ==========================================================
+``tests``, ``smoke``  ``hdlsim.SuiteResult`` (a ``std.SuiteResult``), plus the
+                      ``report.json`` / ``junit.xml`` / ``ctrf.json`` FileSets
+``coverage``          the merged ``simCovDb`` FileSet and
+                      ``hdlsim.SimCovMergeResult`` (a ``std.Result``)
+``profile``           the ``simProfReport`` FileSet and
+                      ``hdlsim.SimProfReportResult`` (a ``std.Result``)
+``tests-info``        ``std.TaskResult`` (``tests-info.json`` as a report)
+====================  ==========================================================
+
 The project interface
 ---------------------
 

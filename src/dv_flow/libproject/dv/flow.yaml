@@ -268,6 +268,8 @@ package:
       `tests --cov <level>` still gives per-case coverage, but this entrypoint
       fails.
     needs: [tests]
+    requires:
+    - std.check.Produces: {type: std.Result}
     with:
       sim: "${{ sim }}"
 
@@ -290,6 +292,8 @@ package:
       run writes a profile, and the report fails for want of one. As with
       `coverage`, the selection is spelled `-D tests=...`.
     needs: [tests]
+    requires:
+    - std.check.Produces: {type: std.Result}
 
   - root: tests-info
     uses: hdlsim.SimSuiteInfo
@@ -308,6 +312,8 @@ package:
       so it cannot drift from what `tests` would run. A project that adds a
       suite gets it here for free -- there is nothing to keep in sync.
       `tests-info.json` lands in the rundir for scripted use.
+    requires:
+    - std.check.Produces: {type: std.Result}
     with:
       target: tests
 

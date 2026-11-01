@@ -227,3 +227,37 @@ that cost the most. At ``--prof mem`` it ranks by peak memory instead.
 * The report works for any simulator, but profiling doesn't: vcs, xcm and mti
   profile ``time`` and ``mem``, vlt only ``time``. A case on any other
   simulator is built and run without a profile and counted as unprofiled.
+
+What each verb reports
+----------------------
+
+Every ``dfm run`` writes a run record, ``rundir/out/<run-id>/results.json``
+(read it with ``dfm show results``; see dv-flow-mgr's *Run Results*). Each
+root of the interface puts one result at its root:
+
+==============  ==============================  =================================================
+root            result                          what it holds
+==============  ==============================  =================================================
+``tests``       ``hdlsim.SuiteResult``          a child per case (grouped as the suites group
+                                                them); a failing case names its failing checks
+                                                and its log line; a case a failed build blocked
+                                                is ``notrun`` naming that task, and the task
+                                                itself is under ``_tasks``
+``smoke``       ``hdlsim.SuiteResult``          as for ``tests``, over the smoke selection
+``coverage``    ``hdlsim.SimCovMergeResult``    the merged ``cov_<kind>_pct`` as metrics, the
+                                                merged database as a ``cov`` artifact, and with
+                                                ``-D goal=90`` a ``coverage_goal`` check
+``profile``     ``hdlsim.SimProfReportResult``  the run counts and CPU time; the report files
+``tests-info``  ``std.TaskResult``              the inventory, ``tests-info.json``, as a report
+==============  ==============================  =================================================
+
+A failing case does not fail ``coverage`` or ``profile``: they read what
+``tests`` collected. ``tests`` declares a Result, so it hands ``coverage``
+only its Results (dv-flow-mgr's root-task rule); the merge reaches each
+case's coverage database through them (``results.api.artifacts``), so every
+database arrives with its case's name and seed. ``src-rtl`` and
+``lint-rtl`` produce FileSets and declare no Result yet: ``dfm validate``
+warns about them, and their outputs pass through unfiltered. ``project.dv.uvm.utils.run`` runs its test in ``mode:
+test`` and checks it with ``hdlsim.SimUVMCheck``, so a case built from it
+reports a verdict like any other.
+

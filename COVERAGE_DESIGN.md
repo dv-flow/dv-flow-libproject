@@ -294,3 +294,15 @@ the packaged Verilator first on PATH.
    `coverage` graph uses. That means a second set of image instances, which
    is probably not worth it. I lean towards the clear error from the
    `--cov none` bullet.
+
+## Note (2026-10-31): Result-based input
+
+`coverage`'s output is now a `std.Result` (`hdlsim.SimCovMergeResult uses:
+std.Result`): the merged `cov_<kind>_pct` are its metrics, the merged
+database a `role=cov` artifact, and `SimCovMerge`'s new `goal` /
+`goal_metric` params add a `coverage_goal` check. It is the root of the run
+record `dfm run coverage` writes. Its *input* is still the cases' FileSets;
+reaching them through the `tests` Result tree instead (`std.result.artifacts`,
+so each database arrives with its test's name, seed and status) is
+dv-flow-mgr's RESULTS_PLAN item 6.2.
+

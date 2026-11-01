@@ -47,6 +47,12 @@ package:
 '''
 
 
+def _record(d):
+    """The run record `dfm run` wrote (rundir/out/latest/results.json)."""
+    with open(d / "rundir" / "out" / "latest" / "results.json") as fp:
+        return json.load(fp)
+
+
 def _dfm(d, *args):
     return subprocess.run(
         [sys.executable, "-m", "dv_flow.mgr", "run"] + list(args),
@@ -399,6 +405,46 @@ package:
       needs: [a, b]
 '''
 
+FAIL_TOP = """\
+module top;
+  initial begin
+    if ($test$plusargs("fail")) $error("forced failure");
+    $display("done");
+    $finish;
+  end
+endmodule
+"""
+
+
+@pytest.mark.skipif(shutil.which("verilator") is None,
+                    reason="verilator is not on PATH")
+def test_tests_records_a_failing_case(tmp_path):
+    """`dfm run tests` with one forced failure: the record's root is the
+    suite, one case passes, the other fails with the simulator's error as
+    its headline and a `log` at the error's line."""
+    leaf = COV_LEAF.replace(
+        "      with: {sim: \"${{ sim }}\", mode: test}\n    - name: b",
+        "      with: {sim: \"${{ sim }}\", mode: test, plusargs: [fail]}\n    - name: b")
+    assert "plusargs: [fail]" in leaf
+    (tmp_path / "flow.yaml").write_text(textwrap.dedent(leaf))
+    (tmp_path / "top.sv").write_text(FAIL_TOP)
+    proc = _dfm(tmp_path, "tests")
+    assert proc.returncode != 0                 # the suite is the CI gate
+    assert "Results: rundir/out/" in proc.stdout
+    rec = _record(tmp_path)
+    r = rec["result"]
+    assert r["type"] == "hdlsim.SuiteResult" and r["name"] == "tests"
+    s = rec["summary"]
+    assert s["status"] == "fail"
+    assert (s["counts"]["total"], s["counts"]["pass"], s["counts"]["fail"]) == (2, 1, 1)
+    (f,) = s["failures"]
+    # A SimCheck without a `name` names its case after its rundir
+    assert f["path"] == "tests/leaf.b"
+    assert "forced failure" in f["msg"]
+    assert f["log"]["path"].endswith("sim.log") and f["log"]["line"]
+    assert "sim_errors" in [c["name"] for c in f["checks"]]   # vlt: also assertions, sim_exit
+
+
 COV_TOP = """\
 module top;
   logic [3:0] count = 0;
@@ -435,6 +481,18 @@ def test_coverage_merges_the_cases_tests_ran(cov_leaf, args, merged):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "merged %d coverage database(s)" % merged in proc.stdout, proc.stdout
     assert (cov_leaf / "rundir" / "leaf.coverage" / "coverage.dat").is_file()
+
+    # The run record's root is the coverage Result: the merged percentages as
+    # metrics and the merged database as a `cov` artifact.
+    rec = _record(cov_leaf)
+    r = rec["result"]
+    assert r["type"] == "hdlsim.SimCovMergeResult"
+    assert "std.Result" in r["types"] and r["status"] == "pass"
+    if "code" in args:
+        assert any(k.startswith("cov_") and k.endswith("_pct") for k in r["metrics"])
+    cov = [a for a in r["artifacts"] if a["role"] == "cov"]
+    assert cov and cov[0]["files"] == ["coverage.dat"]
+    assert r["attrs"]["inputs"] == merged
 
 
 @pytest.mark.skipif(shutil.which("verilator") is None,
@@ -598,7 +656,9 @@ def test_src_rtl_forwards_its_sources_to_consumers(tmp_path):
     proc = _dfm(tmp_path, "consume-rtl")
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
-    published = list((tmp_path / "rundir" / "out").rglob("dut.v"))
+    # Not the run record's link tree (out/<id>/results/), which links rundirs
+    published = [p for p in (tmp_path / "rundir" / "out").rglob("dut.v")
+                 if "results" not in p.relative_to(tmp_path / "rundir" / "out").parts]
     assert published, (
         "src-rtl did not forward its fileset to the consumer\n"
         + proc.stdout + proc.stderr)
