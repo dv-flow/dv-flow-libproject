@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dv-flow-libproject"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
     # Needs `uses:` inheritance of package VARIABLES: without it a project
     # inheriting project.dv gets the --sim/--build flags but not the variables
-    # they set. Deliberately unpinned -- consumers track dv-flow-mgr tip.
-    "dv-flow-mgr",
+    # they set. The floor is the first release with it; no upper bound.
+    "dv-flow-mgr>=1.21.0",
     # project.dv's flag holders and test entrypoints, and every compound in
     # project.dv.uvm.utils, are hdlsim tasks.
-    "dv-flow-libhdlsim",
+    "dv-flow-libhdlsim>=0.1.0",
 ]
 authors = [
     {name = "Matthew Ballance", email = "matt.ballance@gmail.com"},
